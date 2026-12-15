@@ -1,0 +1,12 @@
+{
+  "name": "Solitaire",
+  "short_name": "Solitaire",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#17443f",
+  "theme_color": "#17443f",
+  "icons": [
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"},
+    {"src": "icon.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

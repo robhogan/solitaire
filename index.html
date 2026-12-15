@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Solitaire</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Klondike solitaire in the browser. Draw one or draw three.">
+    <meta name="theme-color" content="#17443f">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Solitaire">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="ui.js"></script>
+  </head>
+  <body>
+    <header class="info">
+      <h1>Solitaire</h1>
+      <p><span id="mode"></span><span id="moves"></span><span id="time" role="timer"></span></p>
+    </header>
+    <nav class="tools" aria-label="Game">
+      <button id="new">New deal</button>
+      <button id="undo">Undo</button>
+      <button id="hint">Hint</button>
+      <button id="finish" hidden>Finish</button>
+    </nav>
+    <main id="board" aria-label="Card table"></main>
+    <p id="message" role="status"></p>
+    <canvas id="confetti" hidden></canvas>
+
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <form method="dialog">
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-text"></p>
+        <div class="choices">
+          <button value="1"><strong>Draw 1</strong><span>One card at a time</span></button>
+          <button value="3"><strong>Draw 3</strong><span>Three at a time, harder</span></button>
+        </div>
+        <dl>
+          <div><dt>Played</dt><dd id="stat-played"></dd></div>
+          <div><dt>Won</dt><dd id="stat-won"></dd></div>
+          <div><dt>Best time</dt><dd id="stat-best"></dd></div>
+        </dl>
+        <button class="quiet" value="cancel" id="dialog-close"></button>
+      </form>
+    </dialog>
+    <noscript>Solitaire needs JavaScript to run.</noscript>
+  </body>
+</html>
