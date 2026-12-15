@@ -1,12 +1,17 @@
 {
+  "id": "/solitaire/",
   "name": "Solitaire",
   "short_name": "Solitaire",
+  "description": "Klondike solitaire. Draw one or draw three.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#17443f",
   "theme_color": "#17443f",
+  "categories": ["games"],
   "icons": [
     {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"},
-    {"src": "icon.png", "sizes": "512x512", "type": "image/png"}
+    {"src": "icon.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ]
 }

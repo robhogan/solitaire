@@ -510,6 +510,42 @@ $('dialog').addEventListener('close', () => {
 });
 
 // #endregion
+// #region Install
+
+const installed =
+  matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// iPads identify as Macs, but Macs have no touch screen.
+const isIOS =
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let installPrompt = null;
+
+// iOS has no install prompt, so explain how to do it by hand.
+$('install-ios').hidden = installed || !isIOS;
+
+addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  installPrompt = event;
+  $('install').hidden = false;
+});
+
+addEventListener('appinstalled', () => {
+  installPrompt = null;
+  $('install').hidden = true;
+});
+
+$('install').addEventListener('click', () => {
+  // A prompt can only be used once. The browser sends another if it's dismissed.
+  installPrompt?.prompt();
+  installPrompt = null;
+  $('install').hidden = true;
+});
+
+navigator.serviceWorker?.register('sw.js').catch(error => {
+  console.warn('Offline play is unavailable', error);
+});
+
+// #endregion
 // #region Win animation
 
 const canvas = $('confetti');

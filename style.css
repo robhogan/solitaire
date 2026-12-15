@@ -403,7 +403,23 @@ dd {
   background: none;
 }
 
+#install {
+  margin-top: 10px;
+}
+
+#install-ios {
+  margin-top: 14px;
+  font-size: 13px;
+}
+
 /* #endregion */
+
+/* In an installed app on iOS, 100dvh can leave out the area behind the status bar. */
+@media (display-mode: standalone) {
+  body {
+    height: 100vh;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .card,
