@@ -373,15 +373,22 @@ board.addEventListener('pointerdown', event => {
   if (drag || finishing || event.button !== 0) {
     return;
   }
+  // Go by position, because a card that was just drawn can still be over the stock.
+  const stock = slots.stock.getBoundingClientRect();
+  if (
+    event.clientX >= stock.left &&
+    event.clientX <= stock.right &&
+    event.clientY >= stock.top &&
+    event.clientY <= stock.bottom
+  ) {
+    drawFromStock();
+    return;
+  }
   const element = event.target.closest('.card');
   if (!element) {
     return;
   }
   const card = Number(element.dataset.card);
-  if (game.locate(state, card).pile === 'stock') {
-    drawFromStock();
-    return;
-  }
   const moving = game.pickUp(state, card);
   if (moving.length === 0) {
     return;
@@ -447,7 +454,14 @@ function endDrag(event, {cancelled}) {
 board.addEventListener('pointerup', event => endDrag(event, {cancelled: false}));
 board.addEventListener('pointercancel', event => endDrag(event, {cancelled: true}));
 board.addEventListener('contextmenu', event => event.preventDefault());
-slots.stock.addEventListener('click', drawFromStock);
+slots.stock.addEventListener('click', event => {
+  // Only handle clicks from the keyboard or assistive technology, which have no
+  // click count. A press has already drawn on pointerdown, and if that took the last
+  // card, its click lands on the empty slot and must not turn the waste over.
+  if (event.detail === 0) {
+    drawFromStock();
+  }
+});
 $('undo').addEventListener('click', undo);
 $('hint').addEventListener('click', showHint);
 $('finish').addEventListener('click', finish);
