@@ -25,14 +25,17 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
+  background: var(--table);
 }
 
+/* A fixed body fills an installed iOS app exactly. It also stops iOS from
+   blurring the header, as it does for content that can scroll under the status bar. */
 body {
+  position: fixed;
+  inset: 0;
   display: grid;
   grid-template: "info" auto "board" minmax(0, 1fr) "tools" auto / minmax(0, 1fr);
-  height: 100dvh;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background: var(--table);
   color: var(--text);
   font: 15px/1.4 var(--sans);
   touch-action: manipulation;
@@ -413,13 +416,6 @@ dd {
 }
 
 /* #endregion */
-
-/* In an installed app on iOS, 100dvh can leave out the area behind the status bar. */
-@media (display-mode: standalone) {
-  body {
-    height: 100vh;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .card,
