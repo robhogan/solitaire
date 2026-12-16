@@ -462,6 +462,19 @@ slots.stock.addEventListener('click', event => {
     drawFromStock();
   }
 });
+
+// iOS zooms in on a double tap despite `touch-action`, so quick taps can zoom the page.
+// Canceling the touch prevents that, but also its click, so leave out whatever needs one.
+document.addEventListener(
+  'touchend',
+  event => {
+    if (event.cancelable && !event.target.closest('button:enabled:not(.slot), canvas')) {
+      event.preventDefault();
+    }
+  },
+  {passive: false},
+);
+
 $('undo').addEventListener('click', undo);
 $('hint').addEventListener('click', showHint);
 $('finish').addEventListener('click', finish);
