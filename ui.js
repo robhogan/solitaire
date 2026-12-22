@@ -131,7 +131,7 @@ function search(drawCount) {
         }
       });
     } catch {
-      // Without workers, search on the main thread, which pauses the game briefly.
+      // Without workers, search on the main thread, which pauses the game.
       return Promise.resolve(findWinnableDeck(drawCount));
     }
   }
