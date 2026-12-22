@@ -1,6 +1,9 @@
 import * as game from './game.js';
+import {findWinnableDeck} from './solver.js';
 
 const STORAGE_KEY = 'solitaire:v1';
+const PREFS_KEY = 'solitaire:prefs';
+const DECKS_KEY = 'solitaire:decks';
 const SAVED_HISTORY = 100;
 const MOVE_MS = 220;
 const DRAG_THRESHOLD = 6;
@@ -34,19 +37,53 @@ let started = false;
 let stats = {played: 0, won: 0, best: null};
 let finishing = false;
 let drag = null;
+// Set while waiting for a winnable deal, when there's no game to play.
+let dealing = false;
+let prefs = {drawCount: 1, winnable: false};
+// Winnable decks found ahead of time, by draw count, so that new deals are instant.
+let readyDecks = {};
 
-function save() {
+const busy = () => finishing || dealing || drag != null;
+
+function store(key, value) {
   try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({state, history: history.slice(-SAVED_HISTORY), moves, elapsed, started, stats}),
-    );
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Storage can be full or blocked. The game is still playable without it.
   }
 }
 
+function read(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+const isDeck = deck =>
+  Array.isArray(deck) &&
+  deck.length === 52 &&
+  new Set(deck).size === 52 &&
+  deck.every(card => Number.isInteger(card) && card >= 0 && card < 52);
+
+function save() {
+  if (!dealing) {
+    store(STORAGE_KEY, {state, history: history.slice(-SAVED_HISTORY), moves, elapsed, started, stats});
+  }
+}
+
 function load() {
+  const savedPrefs = read(PREFS_KEY);
+  if (savedPrefs?.drawCount === 1 || savedPrefs?.drawCount === 3) {
+    prefs.drawCount = savedPrefs.drawCount;
+  }
+  prefs.winnable = savedPrefs?.winnable === true;
+  for (const [drawCount, deck] of Object.entries(read(DECKS_KEY) ?? {})) {
+    if ((drawCount === '1' || drawCount === '3') && isDeck(deck)) {
+      readyDecks[drawCount] = deck;
+    }
+  }
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (!saved) {
@@ -63,10 +100,89 @@ function load() {
   }
 }
 
-function newGame(drawCount) {
+// #endregion
+// #region Winnable deals
+
+let worker = null;
+const searches = {};
+// A search can finish for both a deal and the next one, so don't keep a deck that's been dealt.
+const dealtDecks = new WeakSet();
+
+function search(drawCount) {
+  if (!worker) {
+    try {
+      worker = new Worker(new URL('solver-worker.js', import.meta.url), {type: 'module'});
+      worker.addEventListener('message', ({data}) => searches[data.drawCount]?.resolve(data.deck));
+      worker.addEventListener('error', () => {
+        worker = null;
+        for (const pending of Object.values(searches)) {
+          pending.resolve(findWinnableDeck(pending.drawCount));
+        }
+      });
+    } catch {
+      // Without workers, search on the main thread, which pauses the game briefly.
+      return Promise.resolve(findWinnableDeck(drawCount));
+    }
+  }
+  if (!searches[drawCount]) {
+    let resolve;
+    const promise = new Promise(r => (resolve = r));
+    searches[drawCount] = {drawCount, promise, resolve};
+    worker.postMessage({drawCount});
+  }
+  return searches[drawCount].promise.finally(() => delete searches[drawCount]);
+}
+
+/** Finds a winnable deck in the background, unless one is already waiting. */
+function prepare(drawCount) {
+  if (prefs.winnable && !readyDecks[drawCount] && !searches[drawCount]) {
+    search(drawCount).then(deck => {
+      if (!dealtDecks.has(deck)) {
+        readyDecks[drawCount] ??= deck;
+      }
+      store(DECKS_KEY, readyDecks);
+    });
+  }
+}
+
+async function takeWinnableDeck(drawCount) {
+  const deck = readyDecks[drawCount] ?? (await search(drawCount));
+  dealtDecks.add(deck);
+  if (readyDecks[drawCount] === deck) {
+    delete readyDecks[drawCount];
+  }
+  store(DECKS_KEY, readyDecks);
+  prepare(drawCount);
+  return deck;
+}
+
+// #endregion
+// #region Playing
+
+let dealToken = 0;
+
+async function newGame(drawCount) {
+  const token = ++dealToken;
+  prefs.drawCount = drawCount;
+  store(PREFS_KEY, prefs);
   stopCelebration();
   finishing = false;
-  state = game.deal(drawCount);
+  let deck;
+  if (prefs.winnable) {
+    if (!readyDecks[drawCount]) {
+      dealing = true;
+      showMessage('Finding a winnable deal…', {persist: true});
+    }
+    deck = await takeWinnableDeck(drawCount);
+    if (token !== dealToken) {
+      return;
+    }
+  }
+  if (dealing) {
+    dealing = false;
+    hideMessage();
+  }
+  state = game.deal(drawCount, deck);
   history = [];
   moves = 0;
   elapsed = 0;
@@ -113,7 +229,7 @@ function commit(next) {
 }
 
 function undo() {
-  if (finishing || drag || history.length === 0) {
+  if (busy() || history.length === 0) {
     return;
   }
   ({state, moves} = history.pop());
@@ -122,7 +238,7 @@ function undo() {
 }
 
 function finish() {
-  if (finishing || drag || !game.canFinish(state)) {
+  if (busy() || !game.canFinish(state)) {
     return;
   }
   finishing = true;
@@ -289,11 +405,15 @@ function render({animate = true} = {}) {
 }
 
 let messageTimer;
-function showMessage(text) {
+const hideMessage = () => $('message').classList.remove('visible');
+
+function showMessage(text, {persist = false} = {}) {
   $('message').textContent = text;
   $('message').classList.add('visible');
   clearTimeout(messageTimer);
-  messageTimer = setTimeout(() => $('message').classList.remove('visible'), 2600);
+  if (!persist) {
+    messageTimer = setTimeout(hideMessage, 2600);
+  }
 }
 
 function flash(element) {
@@ -304,7 +424,7 @@ function flash(element) {
 }
 
 function showHint() {
-  if (finishing || drag || game.isWon(state)) {
+  if (busy() || game.isWon(state)) {
     return;
   }
   const suggestion = game.hint(state);
@@ -325,7 +445,7 @@ function showHint() {
 // #region Input
 
 const drawFromStock = () => {
-  if (!finishing && !drag) {
+  if (!busy()) {
     commit(game.draw(state));
   }
 };
@@ -370,7 +490,7 @@ function dropTarget(card, x, y) {
 }
 
 board.addEventListener('pointerdown', event => {
-  if (drag || finishing || event.button !== 0) {
+  if (busy() || event.button !== 0) {
     return;
   }
   // Go by position, because a card that was just drawn can still be over the stock.
@@ -468,7 +588,7 @@ slots.stock.addEventListener('click', event => {
 document.addEventListener(
   'touchend',
   event => {
-    if (event.cancelable && !event.target.closest('button:enabled:not(.slot), canvas')) {
+    if (event.cancelable && !event.target.closest('button:enabled:not(.slot), canvas, label, input')) {
       event.preventDefault();
     }
   },
@@ -495,7 +615,7 @@ document.addEventListener('keydown', event => {
   const card = event.target.closest?.('.card');
   if (card && (key === 'enter' || key === ' ')) {
     event.preventDefault();
-    if (!finishing && !drag) {
+    if (!busy()) {
       autoMove(Number(card.dataset.card));
     }
     return;
@@ -525,9 +645,21 @@ function openDialog({won = false, isBest = false} = {}) {
   $('stat-won').textContent = stats.won;
   $('stat-best').textContent = stats.best == null ? '–' : formatTime(stats.best);
   $('dialog-close').textContent = won ? 'Close' : 'Keep playing';
+  $('winnable').checked = prefs.winnable;
   $('dialog').returnValue = '';
   $('dialog').showModal();
+  // Offer the last choice first.
+  $('dialog').querySelector(`button[value="${prefs.drawCount}"]`).focus({focusVisible: false});
+  prepare(1);
+  prepare(3);
 }
+
+$('winnable').addEventListener('change', () => {
+  prefs.winnable = $('winnable').checked;
+  store(PREFS_KEY, prefs);
+  prepare(1);
+  prepare(3);
+});
 
 $('dialog').addEventListener('close', () => {
   const drawCount = Number($('dialog').returnValue);
@@ -737,5 +869,11 @@ measuredSize = `${board.clientWidth}x${board.clientHeight}`;
 if (load()) {
   render({animate: false});
 } else {
-  newGame(1);
+  // Show the deck while the first deal is found.
+  state = game.deal(prefs.drawCount, Array.from({length: 52}, (_, card) => card));
+  state.stock = state.tableau.flatMap(column => column.cards).concat(state.stock);
+  state.tableau = state.tableau.map(() => ({cards: [], down: 0}));
+  render({animate: false});
+  newGame(prefs.drawCount);
 }
+prepare(state.drawCount);

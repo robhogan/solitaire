@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import * as game from './game.js';
+import {findWinnableDeck, solve} from './solver.js';
 
 function seeded(seed) {
   return () => {
@@ -83,6 +84,63 @@ test('face-down and covered waste cards cannot be picked up', () => {
   assert.deepEqual(game.pickUp(state, 1), []);
   assert.deepEqual(game.pickUp(state, 3), []);
   assert.deepEqual(game.pickUp(state, 4), [4]);
+});
+
+test('hint never empties a column that no king can fill', () => {
+  const columns = [
+    {cards: [SPADES + 8], down: 0},
+    {cards: [HEARTS + 9], down: 0},
+  ];
+  assert.equal(game.hint(stateWith({columns})), null);
+  assert.deepEqual(game.hint(stateWith({columns, stock: [CLUBS + KING]})), {
+    card: SPADES + 8,
+    to: {pile: 'tableau', pileIndex: 1},
+  });
+});
+
+function replay(state, moves) {
+  for (const move of moves) {
+    state = move.draw ? game.draw(state) : game.move(state, move.card, move.to);
+    assert.ok(state, 'every move in a solution must be legal');
+  }
+  return state;
+}
+
+for (const drawCount of [1, 3]) {
+  test(`solutions in draw ${drawCount} are legal and win`, () => {
+    let solved = 0;
+    for (let seed = 0; seed < 30; seed++) {
+      const state = game.deal(drawCount, game.shuffledDeck(seeded(seed)));
+      const result = solve(state, {maxNodes: 20_000});
+      if (result.solved) {
+        solved++;
+        assert.ok(game.isWon(replay(state, result.moves)));
+      }
+    }
+    assert.ok(solved >= 10, `solved ${solved}`);
+  });
+
+  test(`winnable decks in draw ${drawCount} can be won`, () => {
+    const deck = findWinnableDeck(drawCount, seeded(drawCount));
+    const state = game.deal(drawCount, deck);
+    assert.ok(game.isWon(replay(state, solve(state, {maxNodes: 300_000}).moves)));
+  });
+}
+
+test('the solver gives up on a game that cannot be won', () => {
+  // The ace of spades is under the two, which has nowhere to go but onto the ace.
+  const suit = start => Array.from({length: 13}, (_, rank) => start + rank);
+  const state = stateWith({
+    foundations: [[], suit(HEARTS), suit(CLUBS), suit(DIAMONDS)],
+    columns: [
+      {cards: [SPADES + ACE, SPADES + 1], down: 1},
+      // The king to the three of spades, with only the three face up.
+      {cards: suit(SPADES).slice(2).reverse(), down: 10},
+    ],
+  });
+  assert.ok(game.isValidState(state));
+  assert.equal(solve(state).solved, false);
+  assert.equal(game.hint(state), null);
 });
 
 test('hint reports when nothing is left to do', () => {

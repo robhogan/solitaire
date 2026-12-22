@@ -228,8 +228,19 @@ function drawingHelps(state) {
   return false;
 }
 
+/** Whether a king that isn't already at the bottom of a column could fill an empty one. */
+function kingWaiting(state) {
+  const isKing = card => rankOf(card) === 12;
+  return (
+    state.stock.some(isKing) ||
+    state.waste.some(isKing) ||
+    state.tableau.some(({cards, down}) => cards.some((card, i) => i > 0 && i >= down && isKing(card)))
+  );
+}
+
 /** Suggests {card, to} or {draw: true}, or null if nothing makes progress. */
 export function hint(state) {
+  const canUseSpace = kingWaiting(state);
   const reveals = [];
   const foundation = [];
   const enables = [];
@@ -250,7 +261,8 @@ export function hint(state) {
       if (index === down) {
         if (down > 0) {
           reveals.push({card: cards[index], to, down});
-        } else {
+        } else if (canUseSpace) {
+          // This empties the column, which only helps if a king can move into it.
           enables.push({card: cards[index], to});
         }
       } else {

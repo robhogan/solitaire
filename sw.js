@@ -9,6 +9,8 @@ const FILES = [
   'style.css',
   'ui.js',
   'game.js',
+  'solver.js',
+  'solver-worker.js',
   'manifest.webmanifest',
   'icon.svg',
   'icon.png',
