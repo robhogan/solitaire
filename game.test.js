@@ -87,15 +87,44 @@ test('face-down and covered waste cards cannot be picked up', () => {
 });
 
 test('hint never empties a column that no king can fill', () => {
+  // Cards that can't move fill the other columns, so that none is already empty.
   const columns = [
     {cards: [SPADES + 8], down: 0},
     {cards: [HEARTS + 9], down: 0},
+    ...[1, 2, 3, 4, 5].map(rank => ({cards: [DIAMONDS + rank], down: 0})),
   ];
   assert.equal(game.hint(stateWith({columns})), null);
   assert.deepEqual(game.hint(stateWith({columns, stock: [CLUBS + KING]})), {
     card: SPADES + 8,
     to: {pile: 'tableau', pileIndex: 1},
   });
+});
+
+test('hint prefers freeing a card for home over emptying a column nothing needs', () => {
+  // A real Draw 3 position: two columns are empty and only one king is waiting, so
+  // moving the queen of spades run onto the king of hearts achieves nothing.
+  const up = count => Array.from({length: count}, (_, rank) => rank);
+  const column = (...cards) => ({cards, down: 0});
+  const state = stateWith({
+    drawCount: 3,
+    waste: [SPADES + KING, DIAMONDS + 5, DIAMONDS + QUEEN],
+    foundations: [
+      up(10).map(r => SPADES + r),
+      up(11).map(r => HEARTS + r),
+      up(7).map(r => CLUBS + r),
+      up(5).map(r => DIAMONDS + r),
+    ],
+    columns: [
+      column(SPADES + QUEEN, DIAMONDS + 10, CLUBS + 9, DIAMONDS + 8, CLUBS + 7, DIAMONDS + 6),
+      column(CLUBS + 10),
+      column(CLUBS + KING, HEARTS + QUEEN, SPADES + 10, DIAMONDS + 9, CLUBS + 8, DIAMONDS + 7),
+      undefined,
+      column(HEARTS + KING),
+      column(DIAMONDS + KING, CLUBS + QUEEN),
+    ],
+  });
+  assert.ok(game.isValidState(state));
+  assert.deepEqual(game.hint(state), {card: DIAMONDS + 9, to: {pile: 'tableau', pileIndex: 1}});
 });
 
 function replay(state, moves) {

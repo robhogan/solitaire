@@ -228,22 +228,26 @@ function drawingHelps(state) {
   return false;
 }
 
-/** Whether a king that isn't already at the bottom of a column could fill an empty one. */
-function kingWaiting(state) {
+/** Whether another empty column could be used, by a king not already at the bottom of one. */
+function spaceWanted(state) {
   const isKing = card => rankOf(card) === 12;
-  return (
-    state.stock.some(isKing) ||
-    state.waste.some(isKing) ||
-    state.tableau.some(({cards, down}) => cards.some((card, i) => i > 0 && i >= down && isKing(card)))
-  );
+  const waiting =
+    state.stock.filter(isKing).length +
+    state.waste.filter(isKing).length +
+    state.tableau.reduce(
+      (count, {cards, down}) => count + cards.filter((card, i) => i > 0 && i >= down && isKing(card)).length,
+      0,
+    );
+  return waiting > state.tableau.filter(({cards}) => cards.length === 0).length;
 }
 
 /** Suggests {card, to} or {draw: true}, or null if nothing makes progress. */
 export function hint(state) {
-  const canUseSpace = kingWaiting(state);
+  const canUseSpace = spaceWanted(state);
   const reveals = [];
   const foundation = [];
-  const enables = [];
+  const freesHome = [];
+  const makesSpace = [];
   state.tableau.forEach(({cards, down}, pileIndex) => {
     if (cards.length === 0) {
       return;
@@ -263,13 +267,13 @@ export function hint(state) {
           reveals.push({card: cards[index], to, down});
         } else if (canUseSpace) {
           // This empties the column, which only helps if a king can move into it.
-          enables.push({card: cards[index], to});
+          makesSpace.push({card: cards[index], to});
         }
       } else {
         const exposed = cards[index - 1];
         const after = move(state, cards[index], to);
         if (move(after, exposed, {pile: 'foundation', pileIndex: suitOf(exposed)})) {
-          enables.push({card: cards[index], to});
+          freesHome.push({card: cards[index], to});
         }
       }
     }
@@ -290,8 +294,11 @@ export function hint(state) {
   if (foundation.length > 0) {
     return foundation[0];
   }
-  if (enables.length > 0) {
-    return enables[0];
+  if (freesHome.length > 0) {
+    return freesHome[0];
+  }
+  if (makesSpace.length > 0) {
+    return makesSpace[0];
   }
   return drawingHelps(state) ? {draw: true} : null;
 }

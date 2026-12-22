@@ -200,13 +200,15 @@ export function solve(state, {maxNodes = 100_000} = {}) {
     const empty = cols.findIndex(column => column.length === 0);
     const wasteTop = waste[waste.length - 1];
 
-    // A king that isn't already at the bottom of a column could use an empty one.
-    let kingWaiting = stock.some(card => rankOf(card) === KING) || waste.some(card => rankOf(card) === KING);
-    for (let c = 0; c < 7 && !kingWaiting; c++) {
+    // Another empty column only helps if a king not already at the bottom of one can use it.
+    const isKing = card => rankOf(card) === KING;
+    let kingsWaiting = stock.filter(isKing).length + waste.filter(isKing).length;
+    for (let c = 0; c < 7; c++) {
       for (let i = Math.max(1, down[c]); i < cols[c].length; i++) {
-        kingWaiting ||= rankOf(cols[c][i]) === KING;
+        kingsWaiting += isKing(cols[c][i]) ? 1 : 0;
       }
     }
+    const spaceWanted = kingsWaiting > cols.filter(column => column.length === 0).length;
 
     // Whether anything could be placed on `card` from the waste or another column.
     const wanted = (card, exceptColumn) => {
@@ -254,7 +256,7 @@ export function solve(state, {maxNodes = 100_000} = {}) {
           useful = isNext(uncovered) || wanted(uncovered, from);
         } else {
           // Emptying a column only helps if a king can then move into it.
-          useful = down[from] > 0 || kingWaiting;
+          useful = down[from] > 0 || spaceWanted;
         }
         if (!useful) {
           continue;
