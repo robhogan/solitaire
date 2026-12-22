@@ -34,7 +34,8 @@ let history = [];
 let moves = 0;
 let elapsed = 0;
 let started = false;
-let stats = {played: 0, won: 0, best: null};
+// Records are kept per draw count: {time, moves}, each the best of any win.
+let stats = {played: 0, won: 0, records: {1: {}, 3: {}}};
 let finishing = false;
 let drag = null;
 // Set while waiting for a winnable deal, when there's no game to play.
@@ -89,7 +90,17 @@ function load() {
     if (!saved) {
       return false;
     }
-    stats = {...stats, ...saved.stats};
+    const {played, won, records} = saved.stats ?? {};
+    stats.played = Number.isInteger(played) ? played : 0;
+    stats.won = Number.isInteger(won) ? won : 0;
+    for (const drawCount of [1, 3]) {
+      for (const key of ['time', 'moves']) {
+        const value = records?.[drawCount]?.[key];
+        if (Number.isInteger(value)) {
+          stats.records[drawCount][key] = value;
+        }
+      }
+    }
     if (!game.isValidState(saved.state) || game.isWon(saved.state)) {
       return false;
     }
@@ -213,9 +224,12 @@ function commit(next) {
   moves++;
   if (game.isWon(state)) {
     stats.won++;
-    const isBest = stats.best == null || elapsed < stats.best;
-    if (isBest) {
-      stats.best = elapsed;
+    const record = stats.records[state.drawCount];
+    const isBest = {time: !(elapsed >= record.time), moves: !(moves >= record.moves)};
+    for (const [key, value] of [['time', elapsed], ['moves', moves]]) {
+      if (isBest[key]) {
+        record[key] = value;
+      }
     }
     history = [];
     finishing = false;
@@ -630,20 +644,38 @@ document.addEventListener('keydown', event => {
 // #endregion
 // #region Dialog
 
-function openDialog({won = false, isBest = false} = {}) {
+function recordNote({time, moves}) {
+  const mode = `Draw ${state.drawCount}`;
+  if (time && moves) {
+    return ` Your best ${mode} time and fewest moves yet.`;
+  }
+  if (time) {
+    return ` Your best ${mode} time yet.`;
+  }
+  return moves ? ` Your fewest ${mode} moves yet.` : '';
+}
+
+function openDialog({won = false, isBest = {}} = {}) {
   if ($('dialog').open || drag) {
     return;
   }
   stopCelebration();
   $('dialog-title').textContent = won ? 'You won' : 'New deal';
   $('dialog-text').textContent = won
-    ? `${moves} moves in ${formatTime(elapsed)}${isBest ? ', your best time yet' : ''}. Deal again?`
+    ? `${moves} moves in ${formatTime(elapsed)}.${recordNote(isBest)} Deal again?`
     : started && !game.isWon(state)
       ? 'This ends your current game.'
       : 'How many cards do you want to draw at a time?';
   $('stat-played').textContent = stats.played;
   $('stat-won').textContent = stats.won;
-  $('stat-best').textContent = stats.best == null ? '–' : formatTime(stats.best);
+  for (const cell of $('dialog').querySelectorAll('.stats [data-draw]')) {
+    const drawCount = Number(cell.dataset.draw);
+    cell.classList.toggle('current', drawCount === state.drawCount);
+    const value = stats.records[drawCount][cell.dataset.stat];
+    if (cell.dataset.stat) {
+      cell.textContent = value == null ? '–' : cell.dataset.stat === 'time' ? formatTime(value) : value;
+    }
+  }
   $('dialog-close').textContent = won ? 'Close' : 'Keep playing';
   $('winnable').checked = prefs.winnable;
   $('dialog').returnValue = '';

@@ -38,11 +38,16 @@
           <button value="3"><strong>Draw 3</strong><span>Three at a time, harder</span></button>
         </div>
         <label class="option"><input type="checkbox" id="winnable"> Only deal games that can be won</label>
-        <dl>
-          <div><dt>Played</dt><dd id="stat-played"></dd></div>
-          <div><dt>Won</dt><dd id="stat-won"></dd></div>
-          <div><dt>Best time</dt><dd id="stat-best"></dd></div>
-        </dl>
+        <table class="stats">
+          <thead>
+            <tr><td></td><th scope="col" data-draw="1">Draw 1</th><th scope="col" data-draw="3">Draw 3</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Best time</th><td data-draw="1" data-stat="time"></td><td data-draw="3" data-stat="time"></td></tr>
+            <tr><th scope="row">Fewest moves</th><td data-draw="1" data-stat="moves"></td><td data-draw="3" data-stat="moves"></td></tr>
+          </tbody>
+        </table>
+        <p class="totals"><span id="stat-won"></span> won of <span id="stat-played"></span> played</p>
         <button class="quiet" value="cancel" id="dialog-close"></button>
         <button class="quiet" type="button" id="install" hidden>Install app</button>
         <p id="install-ios" hidden>To install on your Home Screen, open the Share menu and choose Add to Home Screen.</p>
